@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import socket from '../services/socket';
+import socket, { onSocketReconnect } from '../services/socket';
 import { subscribeVisibility } from './useVisibilityEvent';
 
 export const isSocketViewVisible = () => document.visibilityState !== 'hidden';
@@ -15,7 +15,7 @@ export function subscribeSocketEvent(event, handler, source = socket) {
 }
 
 /** Reconcile once when visible. Room consumers get connect via resubscribe. */
-export function subscribeSocketReconcile(reconcile, { onConnect = true, source = socket } = {}) {
+export function subscribeSocketReconcile(reconcile, { onConnect = true, reconnectOnly = false, source = socket } = {}) {
   let lastVisibility = document.visibilityState;
   let reconciledThisTurn = false;
   const reconcileVisible = () => {
@@ -24,7 +24,10 @@ export function subscribeSocketReconcile(reconcile, { onConnect = true, source =
     queueMicrotask(() => { reconciledThisTurn = false; });
     reconcile();
   };
-  const unsubscribeConnect = onConnect ? subscribeSocketEvent('connect', reconcileVisible, source) : undefined;
+  const subscribeConnect = reconnectOnly
+    ? onSocketReconnect
+    : handler => subscribeSocketEvent('connect', handler, source);
+  const unsubscribeConnect = onConnect ? subscribeConnect(reconcileVisible) : undefined;
   const unsubscribeVisibility = subscribeVisibility(state => {
     if (state === lastVisibility) return;
     lastVisibility = state;
